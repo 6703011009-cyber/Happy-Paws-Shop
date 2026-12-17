@@ -1,0 +1,1659 @@
+import React, { useState, useEffect, useRef, useMemo } from "react";
+import {
+  ShoppingBag,
+  Menu,
+  X,
+  Star,
+  Plus,
+  Minus,
+  Trash2,
+  CheckCircle2,
+  ChevronDown,
+  MessageCircle,
+  Sparkles,
+  Heart,
+  PawPrint,
+  RefreshCw,
+  ArrowRight,
+  AlertCircle,
+  ShieldCheck,
+  Truck,
+} from "lucide-react";
+
+/**
+ * ============================================================================
+ * 1. DATA & CONSTANTS (ข้อมูลสินค้า หมวดหมู่ และคำถามที่พบบ่อย)
+ * ============================================================================
+ */
+
+// รูปภาพสุนัขและแมวที่น่ารักและอบอุ่นจาก Unsplash สำหรับ Hero 3D Corridor
+const HERO_PET_IMAGES = [
+  "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=600&q=80", // แมวส้มน่ารัก
+  "https://images.unsplash.com/photo-1587300003388-59208cc962cb?auto=format&fit=crop&w=600&q=80", // สุนัขยิ้มแฉ่ง
+  "https://images.unsplash.com/photo-1573865526739-10659fec78a5?auto=format&fit=crop&w=600&q=80", // แมวตาแป๋ว
+  "https://images.unsplash.com/photo-1543466835-00a7907e9de1?auto=format&fit=crop&w=600&q=80", // บีเกิ้ลแสนรู้
+  "https://images.unsplash.com/photo-1495360010541-f48722b34f7d?auto=format&fit=crop&w=600&q=80", // แมวขนฟู
+  "https://images.unsplash.com/photo-1583511655857-d19b40a7a54e?auto=format&fit=crop&w=600&q=80", // โกลเด้นรีทรีฟเวอร์
+  "https://images.unsplash.com/photo-1518791841217-8f162f1e1131?auto=format&fit=crop&w=600&q=80", // แมวขี้เล่น
+  "https://images.unsplash.com/photo-1537151608828-ea2b11777ee8?auto=format&fit=crop&w=600&q=80", // คอร์กี้ตัวน้อย
+  "https://images.unsplash.com/photo-1526336024174-e58f5cdd8e13?auto=format&fit=crop&w=600&q=80", // แมวกับผีเสื้อ
+  "https://images.unsplash.com/photo-1517849845537-4d257902454a?auto=format&fit=crop&w=600&q=80", // ปั๊กหน้าย่น
+];
+
+interface CategoryItem {
+  id: string;
+  title: string;
+  subtitle: string;
+  petType: "all" | "cat" | "dog";
+  categoryFilter: string;
+  image: string;
+}
+
+const RECOMMENDED_CATEGORIES: CategoryItem[] = [
+  {
+    id: "cat-gang",
+    title: "แก๊งเหมียว",
+    subtitle: "ของใช้และที่นอนนุ่มๆ เอาใจเจ้านาย",
+    petType: "cat",
+    categoryFilter: "all",
+    image:
+      "https://images.unsplash.com/photo-1514888286974-6c03e2ca1dba?auto=format&fit=crop&w=500&q=80",
+  },
+  {
+    id: "dog-gang",
+    title: "แก๊งโฮ่ง",
+    subtitle: "อุปกรณ์เดินเล่นและของโปรดน้องหมา",
+    petType: "dog",
+    categoryFilter: "all",
+    image:
+      "https://images.unsplash.com/photo-1587300003388-59208cc962cb?auto=format&fit=crop&w=500&q=80",
+  },
+  {
+    id: "kitchen",
+    title: "ครัวอิ่มพุง",
+    subtitle: "อาหารเกรดพรีเมียมและชามถนอมคอ",
+    petType: "all",
+    categoryFilter: "อาหารและชาม",
+    image:
+      "https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=500&q=80",
+  },
+  {
+    id: "play-corner",
+    title: "มุมซน",
+    subtitle: "ของเล่นเสริมพัฒนาการ แก้เบื่อ",
+    petType: "all",
+    categoryFilter: "ของเล่น",
+    image:
+      "https://images.unsplash.com/photo-1576201836106-db1758fd1c97?auto=format&fit=crop&w=500&q=80",
+  },
+  {
+    id: "fluffy-spa",
+    title: "สปาขนฟู",
+    subtitle: "แชมพูออร์แกนิกและหวีสางขนนุ่ม",
+    petType: "all",
+    categoryFilter: "อาบน้ำดูแลขน",
+    image:
+      "https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?auto=format&fit=crop&w=500&q=80",
+  },
+];
+
+interface Product {
+  id: string;
+  name: string;
+  pet: "cat" | "dog" | "both";
+  category: "อาหารและชาม" | "ของเล่น" | "อาบน้ำดูแลขน" | "ที่นอนและบ้าน";
+  rating: number;
+  reviewCount: number;
+  price: number;
+  originalPrice?: number;
+  popularity: number;
+  image: string;
+  tag?: string;
+}
+
+const PRODUCTS: Product[] = [
+  {
+    id: "p1",
+    name: "ชามเซรามิกยกสูง ถนอมกระดูกคอแมวและหมาเล็ก",
+    pet: "both",
+    category: "อาหารและชาม",
+    rating: 4.9,
+    reviewCount: 128,
+    price: 390,
+    originalPrice: 490,
+    popularity: 98,
+    image:
+      "https://images.unsplash.com/photo-1583337130417-3346a1be7dee?auto=format&fit=crop&w=600&q=80",
+    tag: "ขายดี",
+  },
+  {
+    id: "p2",
+    name: "เบาะนอนโดนัทขนนุ่มพิเศษ หลับสบายคลายกังวล",
+    pet: "both",
+    category: "ที่นอนและบ้าน",
+    rating: 4.8,
+    reviewCount: 95,
+    price: 650,
+    originalPrice: 850,
+    popularity: 95,
+    image:
+      "https://images.unsplash.com/photo-1541781774459-bb2af2f05b55?auto=format&fit=crop&w=600&q=80",
+    tag: "ลดราคา",
+  },
+  {
+    id: "p3",
+    name: "แชมพูสูตรอ่อนโยนสารสกัดข้าวโอ๊ต ไม่แสบตา",
+    pet: "dog",
+    category: "อาบน้ำดูแลขน",
+    rating: 4.9,
+    reviewCount: 84,
+    price: 320,
+    popularity: 90,
+    image:
+      "https://images.unsplash.com/photo-1516734212186-a967f81ad0d7?auto=format&fit=crop&w=600&q=80",
+  },
+  {
+    id: "p4",
+    name: "ไม้ตกแมวขนนกธรรมชาติ ด้ามจับไม้แท้ถนัดมือ",
+    pet: "cat",
+    category: "ของเล่น",
+    rating: 4.7,
+    reviewCount: 112,
+    price: 180,
+    originalPrice: 240,
+    popularity: 92,
+    image:
+      "https://images.unsplash.com/photo-1545249390-6bdfa286032f?auto=format&fit=crop&w=600&q=80",
+  },
+  {
+    id: "p5",
+    name: "อาหารเม็ดสูตรบำรุงขนและผิวหนัง สำหรับแมวโต",
+    pet: "cat",
+    category: "อาหารและชาม",
+    rating: 5.0,
+    reviewCount: 210,
+    price: 540,
+    popularity: 99,
+    image:
+      "https://images.unsplash.com/photo-1589924691995-400dc9ecc119?auto=format&fit=crop&w=600&q=80",
+    tag: "แนะนำ",
+  },
+  {
+    id: "p6",
+    name: "เชือกกัดขัดฟันผ้าฝ้ายถัก 100% ปลอดภัยต่อเหงือก",
+    pet: "dog",
+    category: "ของเล่น",
+    rating: 4.8,
+    reviewCount: 67,
+    price: 220,
+    originalPrice: 290,
+    popularity: 85,
+    image:
+      "https://images.unsplash.com/photo-1576201836106-db1758fd1c97?auto=format&fit=crop&w=600&q=80",
+  },
+  {
+    id: "p7",
+    name: "แปรงหวีสางขนปุ่มนวด ซิลิโคนนุ่มไม่บาดผิว",
+    pet: "both",
+    category: "อาบน้ำดูแลขน",
+    rating: 4.9,
+    reviewCount: 143,
+    price: 280,
+    popularity: 94,
+    image:
+      "https://images.unsplash.com/photo-1591946614720-90a587da4a36?auto=format&fit=crop&w=600&q=80",
+  },
+  {
+    id: "p8",
+    name: "บ้านอุโมงค์ผ้าสักหลาดอบอุ่น พับเก็บง่าย",
+    pet: "cat",
+    category: "ที่นอนและบ้าน",
+    rating: 4.8,
+    reviewCount: 59,
+    price: 790,
+    originalPrice: 990,
+    popularity: 88,
+    image:
+      "https://images.unsplash.com/photo-1513245543132-31f507417b26?auto=format&fit=crop&w=600&q=80",
+  },
+];
+
+interface FaqItem {
+  id: string;
+  question: string;
+  answer: string;
+}
+
+const FAQ_ITEMS: FaqItem[] = [
+  {
+    id: "faq-1",
+    question: "การจัดส่งสินค้าใช้เวลากี่วัน?",
+    answer:
+      "ทางร้านจัดส่งสินค้าทุกวันจันทร์ - เสาร์ ตัดรอบเวลา 14:00 น. กรุงเทพฯ และปริมณฑลได้รับภายใน 1-2 วันทำการ ต่างจังหวัดได้รับภายใน 2-3 วันทำการ (ข้อมูลตัวอย่าง สามารถปรับแก้ไขได้ตามนโยบายจริงของร้าน)",
+  },
+  {
+    id: "faq-2",
+    question: "ค่าจัดส่งคิดอย่างไร มีส่งฟรีไหม?",
+    answer:
+      "ค่าจัดส่งเหมาจ่ายทั่วประเทศเพียง 45 บาท และส่งฟรีทันทีเมื่อสั่งซื้อครบ 599 บาทขึ้นไป หรือเป็นสมาชิกส่งซ้ำอัตโนมัติ (ข้อมูลตัวอย่าง สามารถปรับแก้ไขได้ตามนโยบายจริงของร้าน)",
+  },
+  {
+    id: "faq-3",
+    question: "หากสินค้าชำรุดหรือสั่งผิดขนาด สามารถคืนสินค้าได้ไหม?",
+    answer:
+      "สามารถเปลี่ยนหรือคืนสินค้าได้ภายใน 7 วันหลังจากได้รับสินค้า โดยสินค้าต้องอยู่ในสภาพสมบูรณ์และยังไม่ผ่านการใช้งาน หากเกิดจากความผิดพลาดของทางร้าน เรายินดีออกค่าจัดส่งให้ทั้งหมด (ข้อมูลตัวอย่าง)",
+  },
+  {
+    id: "faq-4",
+    question: "รองรับการชำระเงินช่องทางใดบ้าง?",
+    answer:
+      "รองรับการโอนเงินผ่านธนาคาร พร้อมเพย์ (PromptPay QR Code) บัตรเครดิต/เดบิต และบริการเก็บเงินปลายทาง (COD) เพื่อความสะดวกสบายสำหรับลูกค้าทุกวัย (ข้อมูลตัวอย่าง)",
+  },
+  {
+    id: "faq-5",
+    question: "บริการ 'ส่งซ้ำอัตโนมัติ' คืออะไร และยกเลิกได้เมื่อไหร่?",
+    answer:
+      "บริการส่งซ้ำอัตโนมัติช่วยให้คุณไม่ต้องกังวลว่าอาหารหรือทรายแมวจะหมด โดยระบบจะจัดส่งให้ตามรอบทุก 30 วัน พร้อมรับส่วนลดราคาสมาชิกเพิ่มทันที 10% สามารถเลื่อนรอบหรือกดยกเลิกได้ตลอดเวลาไม่มีข้อผูกมัด (ข้อมูลตัวอย่าง)",
+  },
+];
+
+/**
+ * ============================================================================
+ * 2. SHADCN/UI INSPIRED COMPONENTS (คอมโพเนนต์ตามมาตรฐาน shadcn/ui)
+ * ============================================================================
+ */
+
+// Button Component (สูงอย่างน้อย 44px เพื่อการกดที่ง่ายสำหรับทุกวัย)
+interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: "primary" | "secondary" | "outline" | "ghost";
+  size?: "default" | "lg" | "icon";
+}
+
+const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
+  ({ className = "", variant = "primary", size = "default", ...props }, ref) => {
+    const baseStyles =
+      "inline-flex items-center justify-center gap-2 rounded-2xl font-medium transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#9C4029] focus-visible:ring-offset-2 focus-visible:ring-offset-[#FFF0C8] disabled:pointer-events-none disabled:opacity-50 active:scale-[0.98] cursor-pointer select-none";
+
+    const variants = {
+      primary:
+        "bg-[#FF9E86] text-[#3E2F2A] hover:bg-[#ff8d72] shadow-sm font-semibold",
+      secondary:
+        "bg-[#FFD7A8] text-[#3E2F2A] hover:bg-[#f7c892] border border-[#9C4029]/15",
+      outline:
+        "border-2 border-[#9C4029] bg-transparent text-[#9C4029] hover:bg-[#9C4029] hover:text-[#FFF0C8]",
+      ghost: "text-[#7A5A50] hover:bg-[#FFD7A8]/60 hover:text-[#9C4029]",
+    };
+
+    const sizes = {
+      default: "min-h-[46px] px-5 py-2.5 text-base",
+      lg: "min-h-[52px] px-7 py-3 text-lg",
+      icon: "min-h-[46px] min-w-[46px] p-2.5",
+    };
+
+    return (
+      <button
+        ref={ref}
+        className={`${baseStyles} ${variants[variant]} ${sizes[size]} ${className}`}
+        {...props}
+      />
+    );
+  }
+);
+Button.displayName = "Button";
+
+// Card Component
+const Card: React.FC<React.HTMLAttributes<HTMLDivElement>> = ({
+  className = "",
+  ...props
+}) => (
+  <div
+    className={`rounded-3xl bg-[#FFD7A8] text-[#7A5A50] shadow-sm border border-[#9C4029]/10 transition-all duration-200 ${className}`}
+    {...props}
+  />
+);
+
+// Input Component
+const Input = React.forwardRef<
+  HTMLInputElement,
+  React.InputHTMLAttributes<HTMLInputElement>
+>(({ className = "", ...props }, ref) => (
+  <input
+    ref={ref}
+    className={`flex min-h-[48px] w-full rounded-2xl border-2 border-[#9C4029]/25 bg-[#FFF0C8] px-4 py-2.5 text-base text-[#3E2F2A] placeholder:text-[#7A5A50]/60 focus:border-[#9C4029] focus:outline-none focus:ring-2 focus:ring-[#9C4029]/20 transition-colors ${className}`}
+    {...props}
+  />
+));
+Input.displayName = "Input";
+
+// Textarea Component
+const Textarea = React.forwardRef<
+  HTMLTextAreaElement,
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>
+>(({ className = "", ...props }, ref) => (
+  <textarea
+    ref={ref}
+    className={`flex min-h-[120px] w-full rounded-2xl border-2 border-[#9C4029]/25 bg-[#FFF0C8] px-4 py-3 text-base text-[#3E2F2A] placeholder:text-[#7A5A50]/60 focus:border-[#9C4029] focus:outline-none focus:ring-2 focus:ring-[#9C4029]/20 transition-colors ${className}`}
+    {...props}
+  />
+));
+Textarea.displayName = "Textarea";
+
+// Select Component (Custom Accessible Select styled like shadcn/ui)
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+interface SelectProps {
+  value: string;
+  onValueChange: (val: string) => void;
+  options: SelectOption[];
+  ariaLabel: string;
+}
+
+const Select: React.FC<SelectProps> = ({
+  value,
+  onValueChange,
+  options,
+  ariaLabel,
+}) => {
+  return (
+    <div className="relative w-full">
+      <select
+        aria-label={ariaLabel}
+        value={value}
+        onChange={(e) => onValueChange(e.target.value)}
+        className="appearance-none w-full min-h-[48px] rounded-2xl border-2 border-[#9C4029]/25 bg-[#FFD7A8] pl-4 pr-11 py-2.5 text-base font-medium text-[#3E2F2A] focus:border-[#9C4029] focus:outline-none focus:ring-2 focus:ring-[#9C4029]/20 cursor-pointer transition-colors"
+      >
+        {options.map((opt) => (
+          <option key={opt.value} value={opt.value} className="bg-[#FFF0C8] text-[#3E2F2A]">
+            {opt.label}
+          </option>
+        ))}
+      </select>
+      <ChevronDown
+        className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 h-5 w-5 text-[#9C4029]"
+        aria-hidden="true"
+      />
+    </div>
+  );
+};
+
+// Accordion Component (shadcn/ui style)
+interface AccordionProps {
+  items: FaqItem[];
+  onUpdateAnswer?: (id: string, newAnswer: string) => void;
+}
+
+const Accordion: React.FC<AccordionProps> = ({ items }) => {
+  const [openId, setOpenId] = useState<string | null>(items[0]?.id ?? null);
+
+  const toggleItem = (id: string) => {
+    setOpenId((prev) => (prev === id ? null : id));
+  };
+
+  return (
+    <div className="space-y-3.5">
+      {items.map((item) => {
+        const isOpen = openId === item.id;
+        return (
+          <div
+            key={item.id}
+            className="rounded-3xl bg-[#FFD7A8] border border-[#9C4029]/15 overflow-hidden transition-all"
+          >
+            <button
+              type="button"
+              onClick={() => toggleItem(item.id)}
+              aria-expanded={isOpen}
+              className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left min-h-[56px] text-lg font-semibold text-[#3E2F2A] hover:bg-[#f7c892]/60 transition-colors cursor-pointer"
+            >
+              <span>{item.question}</span>
+              <span
+                className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#FFF0C8] text-[#9C4029] transition-transform duration-200 ${
+                  isOpen ? "rotate-180" : ""
+                }`}
+              >
+                <ChevronDown className="h-5 w-5" />
+              </span>
+            </button>
+            {isOpen && (
+              <div className="px-6 pb-6 pt-1 text-base leading-relaxed text-[#7A5A50] border-t border-[#9C4029]/10">
+                {item.answer}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+};
+
+// Sheet Component (Drawer สำหรับตะกร้าสินค้า และเมนูมือถือ)
+interface SheetProps {
+  open: boolean;
+  onClose: () => void;
+  title: string;
+  children: React.ReactNode;
+}
+
+const Sheet: React.FC<SheetProps> = ({ open, onClose, title, children }) => {
+  useEffect(() => {
+    if (open) {
+      document.body.style.overflow = "hidden";
+    } else {
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.body.style.overflow = "";
+    };
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex justify-end bg-[#3E2F2A]/40 backdrop-blur-xs transition-opacity"
+      role="dialog"
+      aria-modal="true"
+      aria-label={title}
+    >
+      <div className="fixed inset-0" onClick={onClose} />
+      <div className="relative z-10 flex h-full w-full max-w-md flex-col bg-[#FFF0C8] shadow-2xl border-l-2 border-[#9C4029]/15">
+        <div className="flex items-center justify-between border-b border-[#9C4029]/15 bg-[#FFD7A8] px-6 py-4">
+          <h2 className="text-xl font-bold text-[#3E2F2A]">{title}</h2>
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={onClose}
+            aria-label="ปิดหน้าต่าง"
+          >
+            <X className="h-6 w-6 text-[#9C4029]" />
+          </Button>
+        </div>
+        <div className="flex-1 overflow-y-auto p-6">{children}</div>
+      </div>
+    </div>
+  );
+};
+
+/**
+ * ============================================================================
+ * 3. ENDLESS 3D CORRIDOR HERO COMPONENT (ปรับแต่งตามโจทย์)
+ * ============================================================================
+ * - พื้นหลัง #FFF0C8 ตัวหนังสือสีตามชุดที่กำหนด
+ * - รูปภาพสุนัขและแมวจาก Unsplash
+ * - มีแผ่นรองตรงกลางให้อ่านชัด ไม่ถูกรูปบัง
+ * - รองรับ prefers-reduced-motion อย่างสมบูรณ์ (ใช้ requestAnimationFrame เพื่อความลื่นไหลและไม่ต้องพึ่ง external bundler)
+ */
+
+const TOTAL_PLANES = HERO_PET_IMAGES.length;
+const Z_FAR = -2200;
+const Z_NEAR = 720;
+const Z_RANGE = Z_NEAR - Z_FAR;
+const CYCLE_DURATION_MS = 22000; // เคลื่อนไหวนุ่มนวล สบายตาสำหรับผู้สูงอายุ
+const FADE_IN_RATIO = 0.08;
+const FADE_OUT_RATIO = 0.06;
+
+function calcPlaneOpacity(progress: number) {
+  if (progress < FADE_IN_RATIO) return Math.max(0, progress / FADE_IN_RATIO);
+  if (progress > 1 - FADE_OUT_RATIO)
+    return Math.max(0, (1 - progress) / FADE_OUT_RATIO);
+  return 0.92;
+}
+
+interface EndlessHeroProps {
+  onShopNow: () => void;
+}
+
+const EndlessHero: React.FC<EndlessHeroProps> = ({ onShopNow }) => {
+  const worldRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const world = worldRef.current;
+    if (!world) return;
+
+    const planes = Array.from(
+      world.querySelectorAll<HTMLElement>(".endless-plane")
+    );
+    const mediaQuery = window.matchMedia("(prefers-reduced-motion: reduce)");
+    let reduceMotion = mediaQuery.matches;
+
+    const handleMotionChange = (e: MediaQueryListEvent) => {
+      reduceMotion = e.matches;
+    };
+    mediaQuery.addEventListener("change", handleMotionChange);
+
+    let layout = { planeW: 260, planeH: 340, offsetX: 300, angle: 22 };
+
+    const updateLayout = () => {
+      const width = window.innerWidth;
+      const isMobile = width < 768;
+      const planeW = isMobile
+        ? Math.min(width * 0.34, 160)
+        : Math.min(width * 0.23, 340);
+      layout = {
+        planeW,
+        planeH: planeW * (4 / 3),
+        offsetX: isMobile ? width * 0.34 : width * 0.35,
+        angle: isMobile ? 18 : 24,
+      };
+
+      planes.forEach((plane, index) => {
+        plane.style.width = `${layout.planeW}px`;
+        plane.style.height = `${layout.planeH}px`;
+        if (reduceMotion) {
+          const isLeft = index % 2 === 0;
+          const startProgress = index / TOTAL_PLANES;
+          const z = Z_FAR + startProgress * Z_RANGE;
+          const x = isLeft ? -layout.offsetX : layout.offsetX;
+          const rotY = isLeft ? layout.angle : -layout.angle;
+          plane.style.transform = `translate3d(${x}px, 0px, ${z}px) translate(-50%, -50%) rotateY(${rotY}deg)`;
+          plane.style.opacity = String(calcPlaneOpacity(startProgress));
+          plane.style.zIndex = String(Math.round(startProgress * 100));
+        }
+      });
+    };
+
+    updateLayout();
+    window.addEventListener("resize", updateLayout);
+
+    let animationFrameId: number;
+    let startTime: number | null = null;
+
+    const animate = (timestamp: number) => {
+      if (!startTime) startTime = timestamp;
+      const elapsed = timestamp - startTime;
+
+      planes.forEach((plane, index) => {
+        const isLeft = index % 2 === 0;
+        const baseOffset = index / TOTAL_PLANES;
+        const progress = reduceMotion
+          ? baseOffset
+          : (baseOffset + elapsed / CYCLE_DURATION_MS) % 1;
+
+        const z = Z_FAR + progress * Z_RANGE;
+        const x = isLeft ? -layout.offsetX : layout.offsetX;
+        const rotY = isLeft ? layout.angle : -layout.angle;
+
+        plane.style.transform = `translate3d(${x}px, 0px, ${z}px) translate(-50%, -50%) rotateY(${rotY}deg)`;
+        plane.style.opacity = String(calcPlaneOpacity(progress));
+        plane.style.zIndex = String(Math.round(progress * 100));
+      });
+
+      if (!reduceMotion) {
+        animationFrameId = requestAnimationFrame(animate);
+      }
+    };
+
+    animationFrameId = requestAnimationFrame(animate);
+
+    return () => {
+      window.removeEventListener("resize", updateLayout);
+      mediaQuery.removeEventListener("change", handleMotionChange);
+      cancelAnimationFrame(animationFrameId);
+    };
+  }, []);
+
+  return (
+    <section
+      id="hero"
+      className="relative w-full min-h-[82vh] md:min-h-[86vh] overflow-hidden bg-[#FFF0C8] flex items-center justify-center px-4 py-12"
+      aria-label="ส่วนต้อนรับ Happy Paws"
+    >
+      {/* 3D Corridor Scene */}
+      <div
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+        style={{
+          perspective: "1100px",
+          perspectiveOrigin: "50% 50%",
+        }}
+        aria-hidden="true"
+      >
+        <div
+          ref={worldRef}
+          className="absolute inset-0"
+          style={{ transformStyle: "preserve-3d" }}
+        >
+          {HERO_PET_IMAGES.map((url, idx) => (
+            <div
+              key={idx}
+              className="endless-plane absolute top-1/2 left-1/2 rounded-3xl overflow-hidden shadow-lg border-4 border-[#FFD7A8] bg-[#FFD7A8]"
+              style={{
+                transformStyle: "preserve-3d",
+                backfaceVisibility: "hidden",
+                willChange: "transform, opacity",
+              }}
+            >
+              <img
+                src={url}
+                alt=""
+                loading="eager"
+                className="w-full h-full object-cover"
+              />
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* แผ่นรองตรงกลาง (Backdrop Card) เพื่อให้อ่านชัดเจน ไม่ถูกรูปภาพด้านหลังบัง */}
+      <div className="relative z-20 w-full max-w-xl rounded-[2rem] bg-[#FFF0C8]/95 backdrop-blur-md border-2 border-[#FFD7A8] p-7 sm:p-10 md:p-12 shadow-[0_20px_50px_rgba(156,64,41,0.12)] text-left">
+        {/* ข้อความทักทายเล็ก ๆ พร้อมเส้นขีดนำหน้า */}
+        <div className="flex items-center gap-3 mb-4">
+          <span className="h-[3px] w-8 rounded-full bg-[#9C4029]" />
+          <span className="text-base font-semibold tracking-wide text-[#9C4029]">
+            สวัสดีคนรักสัตว์เลี้ยง
+          </span>
+        </div>
+
+        <h1 className="text-4xl sm:text-5xl md:text-6xl font-bold text-[#3E2F2A] tracking-tight leading-tight mb-4">
+          Happy Paws
+        </h1>
+
+        <p className="text-xl sm:text-2xl font-medium text-[#9C4029] mb-4">
+          ของดีเพื่อตัวน้อยของคุณ
+        </p>
+
+        <p className="text-base sm:text-lg text-[#7A5A50] leading-relaxed mb-8">
+          คัดสรรอาหาร ของเล่น และของใช้คุณภาพดี ปลอดภัย อ่อนโยนต่อน้องหมาและน้องแมวทุกช่วงวัย ส่งตรงถึงหน้าบ้านคุณด้วยความใส่ใจ
+        </p>
+
+        <div className="flex flex-wrap items-center gap-4">
+          <Button size="lg" onClick={onShopNow} className="w-full sm:w-auto">
+            <span>เลือกซื้อเลย</span>
+            <ArrowRight className="h-5 w-5" />
+          </Button>
+          <a
+            href="#categories"
+            className="inline-flex items-center justify-center min-h-[52px] px-6 py-3 rounded-2xl text-base font-semibold text-[#9C4029] hover:bg-[#FFD7A8]/60 transition-colors w-full sm:w-auto"
+          >
+            ดูหมวดหมู่แนะนำ
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+/**
+ * ============================================================================
+ * 4. MAIN APPLICATION COMPONENT (Happy Paws Landing Page)
+ * ============================================================================
+ */
+
+interface CartItem {
+  product: Product;
+  quantity: number;
+  isAutoRepeat: boolean;
+}
+
+export default function App() {
+  // State สำหรับเมนูมือถือ และลิ้นชักตะกร้าสินค้า
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cartOpen, setCartOpen] = useState(false);
+
+  // State สำหรับระบบกรองและเรียงลำดับสินค้า
+  const [petFilter, setPetFilter] = useState<string>("all");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [sortBy, setSortBy] = useState<string>("popular");
+  const [isAutoRepeatMode, setIsAutoRepeatMode] = useState<boolean>(false);
+
+  // State สำหรับตะกร้าสินค้า (มีสินค้าเริ่มต้น 1 ชิ้นเป็นตัวอย่างหรือเริ่มว่างก็ได้ เริ่มว่างพร้อมแจ้งเตือนเมื่อเพิ่ม)
+  const [cart, setCart] = useState<CartItem[]>([]);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const [checkoutSuccess, setCheckoutSuccess] = useState<boolean>(false);
+
+  // State สำหรับฟอร์มติดต่อ
+  const [contactName, setContactName] = useState("");
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactMessage, setContactMessage] = useState("");
+  const [contactErrors, setContactErrors] = useState<{
+    name?: string;
+    email?: string;
+    message?: string;
+  }>({});
+  const [contactSubmitted, setContactSubmitted] = useState(false);
+
+  // State สำหรับแก้ไขคำตอบ FAQ ตัวอย่างได้
+  const [faqs] = useState<FaqItem[]>(FAQ_ITEMS);
+
+  // แสดงแถบแจ้งเตือนชั่วคราว (แทนการใช้ alert())
+  const showNotification = (msg: string) => {
+    setToastMessage(msg);
+  };
+
+  useEffect(() => {
+    if (!toastMessage) return;
+    const timer = setTimeout(() => setToastMessage(null), 3500);
+    return () => clearTimeout(timer);
+  }, [toastMessage]);
+
+  // คำนวณราคาสินค้า (ลด 10% เมื่อเลือกส่งซ้ำอัตโนมัติ)
+  const getEffectivePrice = (basePrice: number, autoRepeat: boolean) => {
+    return autoRepeat ? Math.round(basePrice * 0.9) : basePrice;
+  };
+
+  // กรองและเรียงลำดับรายการสินค้า
+  const filteredProducts = useMemo(() => {
+    return PRODUCTS.filter((product) => {
+      const matchPet =
+        petFilter === "all" ||
+        product.pet === petFilter ||
+        product.pet === "both";
+      const matchCat =
+        categoryFilter === "all" || product.category === categoryFilter;
+      return matchPet && matchCat;
+    }).sort((a, b) => {
+      if (sortBy === "price-asc") return a.price - b.price;
+      if (sortBy === "price-desc") return b.price - a.price;
+      return b.popularity - a.popularity;
+    });
+  }, [petFilter, categoryFilter, sortBy]);
+
+  // จัดการตะกร้าสินค้า
+  const handleAddToCart = (product: Product) => {
+    setCheckoutSuccess(false);
+    setCart((prev) => {
+      const existingIndex = prev.findIndex(
+        (item) =>
+          item.product.id === product.id &&
+          item.isAutoRepeat === isAutoRepeatMode
+      );
+      if (existingIndex > -1) {
+        const updated = [...prev];
+        updated[existingIndex].quantity += 1;
+        return updated;
+      }
+      return [
+        ...prev,
+        { product, quantity: 1, isAutoRepeat: isAutoRepeatMode },
+      ];
+    });
+    showNotification(
+      `เพิ่ม "${product.name}" ลงตะกร้าแล้ว${
+        isAutoRepeatMode ? " (ราคาสมาชิกส่งซ้ำ)" : ""
+      }`
+    );
+  };
+
+  const updateCartQty = (index: number, delta: number) => {
+    setCart((prev) => {
+      const updated = [...prev];
+      const nextQty = updated[index].quantity + delta;
+      if (nextQty <= 0) {
+        updated.splice(index, 1);
+      } else {
+        updated[index].quantity = nextQty;
+      }
+      return updated;
+    });
+  };
+
+  const removeCartItem = (index: number) => {
+    setCart((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const totalCartItems = cart.reduce((sum, item) => sum + item.quantity, 0);
+  const totalCartPrice = cart.reduce(
+    (sum, item) =>
+      sum +
+      getEffectivePrice(item.product.price, item.isAutoRepeat) * item.quantity,
+    0
+  );
+
+  // เลือกหมวดหมู่แนะนำแล้วเลื่อนลงไปยังส่วนสินค้า
+  const handleSelectRecommendedCategory = (cat: CategoryItem) => {
+    setPetFilter(cat.petType);
+    setCategoryFilter(cat.categoryFilter);
+    const el = document.getElementById("products");
+    if (el) {
+      el.scrollIntoView({ behavior: "smooth" });
+    }
+  };
+
+  // ตรวจสอบและส่งฟอร์มติดต่อ
+  const handleContactSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const errors: { name?: string; email?: string; message?: string } = {};
+
+    if (!contactName.trim()) {
+      errors.name = "กรุณากรอกชื่อของคุณ";
+    }
+    if (!contactEmail.trim()) {
+      errors.email = "กรุณากรอกอีเมลของคุณ";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contactEmail)) {
+      errors.email = "รูปแบบอีเมลไม่ถูกต้อง กรุณาตรวจสอบอีกครั้ง";
+    }
+    if (!contactMessage.trim()) {
+      errors.message = "กรุณากรอกข้อความที่ต้องการสอบถาม";
+    }
+
+    setContactErrors(errors);
+
+    if (Object.keys(errors).length === 0) {
+      setContactSubmitted(true);
+      setContactName("");
+      setContactEmail("");
+      setContactMessage("");
+      showNotification("ส่งข้อความเรียบร้อยแล้ว ทีมงานจะรีบติดต่อกลับครับ");
+    }
+  };
+
+  const navLinks = [
+    { href: "#categories", label: "เมนูแนะนำ" },
+    { href: "#products", label: "สินค้าและราคา" },
+    { href: "#faq", label: "คำถามที่พบบ่อย" },
+    { href: "#contact", label: "ติดต่อเรา" },
+  ];
+
+  return (
+    <div
+      className="min-h-screen w-full overflow-x-hidden bg-[#FFF0C8] text-[#7A5A50]"
+      style={
+        {
+          "--bg-main": "#FFF0C8",
+          "--bg-card": "#FFD7A8",
+          "--accent-primary": "#9C4029",
+          "--text-body": "#7A5A50",
+          "--btn-bg": "#FF9E86",
+          "--btn-text": "#3E2F2A",
+          fontFamily: "'Prompt', sans-serif",
+        } as React.CSSProperties
+      }
+    >
+      {/* โหลดฟอนต์ Prompt จาก Google Fonts */}
+      <style>{`
+        @import url('https://fonts.googleapis.com/css2?family=Prompt:wght@400;500;600;700&display=swap');
+        html {
+          scroll-behavior: smooth;
+          font-size: 16px;
+        }
+        body {
+          background-color: #FFF0C8;
+          color: #7A5A50;
+          font-family: 'Prompt', sans-serif;
+          margin: 0;
+          overflow-x: hidden;
+        }
+      `}</style>
+
+      {/* แถบแจ้งเตือน (Toast Notification) */}
+      {toastMessage && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 left-5 sm:left-auto sm:max-w-md z-50 flex items-center gap-3 rounded-2xl bg-[#3E2F2A] text-[#FFF0C8] px-5 py-4 shadow-xl border border-[#FFD7A8]/30"
+        >
+          <CheckCircle2 className="h-6 w-6 shrink-0 text-[#FF9E86]" />
+          <p className="text-base font-medium leading-snug">{toastMessage}</p>
+        </div>
+      )}
+
+      {/* ====================================================================
+          1. แถบเมนูติดด้านบน (Sticky Navigation Bar)
+         ==================================================================== */}
+      <header className="sticky top-0 z-40 w-full bg-[#FFD7A8]/95 backdrop-blur-md border-b border-[#9C4029]/15">
+        <div className="mx-auto flex max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8 h-20">
+          {/* โลโก้ Happy Paws */}
+          <a
+            href="#hero"
+            className="flex items-center gap-2.5 text-left group focus:outline-none"
+          >
+            <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#9C4029] text-[#FFF0C8] transition-transform group-hover:scale-105">
+              <PawPrint className="h-6 w-6" />
+            </span>
+            <span className="text-2xl font-bold tracking-tight text-[#3E2F2A]">
+              Happy Paws
+            </span>
+          </a>
+
+          {/* ลิงก์เมนูบนคอมพิวเตอร์ (NavigationMenu) */}
+          <nav
+            aria-label="เมนูหลัก"
+            className="hidden md:flex items-center gap-2 lg:gap-4"
+          >
+            {navLinks.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="min-h-[44px] inline-flex items-center px-4 py-2 rounded-2xl text-base font-medium text-[#3E2F2A] hover:bg-[#FFF0C8]/70 hover:text-[#9C4029] transition-colors"
+              >
+                {link.label}
+              </a>
+            ))}
+          </nav>
+
+          {/* ปุ่มตะกร้า และปุ่มแฮมเบอร์เกอร์บนมือถือ */}
+          <div className="flex items-center gap-2.5">
+            <Button
+              variant="primary"
+              onClick={() => setCartOpen(true)}
+              aria-label={`เปิดตะกร้าสินค้า มีสินค้า ${totalCartItems} ชิ้น`}
+              className="relative"
+            >
+              <ShoppingBag className="h-5 w-5" />
+              <span className="hidden sm:inline">ตะกร้า</span>
+              <span className="inline-flex h-6 min-w-[24px] items-center justify-center rounded-full bg-[#3E2F2A] px-1.5 text-sm font-bold text-[#FFF0C8]">
+                {totalCartItems}
+              </span>
+            </Button>
+
+            {/* ปุ่มเมนูแฮมเบอร์เกอร์สำหรับมือถือ */}
+            <Button
+              variant="secondary"
+              size="icon"
+              className="md:hidden border-[#9C4029]/25"
+              onClick={() => setMobileMenuOpen(true)}
+              aria-label="เปิดเมนูนำทาง"
+            >
+              <Menu className="h-6 w-6 text-[#3E2F2A]" />
+            </Button>
+          </div>
+        </div>
+      </header>
+
+      {/* ลิ้นชักเมนูมือถือ (Mobile Sheet) */}
+      <Sheet
+        open={mobileMenuOpen}
+        onClose={() => setMobileMenuOpen(false)}
+        title="เมนูนำทาง Happy Paws"
+      >
+        <nav className="flex flex-col gap-3">
+          {navLinks.map((link) => (
+            <a
+              key={link.href}
+              href={link.href}
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center justify-between min-h-[52px] rounded-2xl bg-[#FFD7A8] px-5 py-3 text-lg font-semibold text-[#3E2F2A] hover:bg-[#FF9E86] transition-colors"
+            >
+              <span>{link.label}</span>
+              <ArrowRight className="h-5 w-5 text-[#9C4029]" />
+            </a>
+          ))}
+        </nav>
+        <div className="mt-8 rounded-3xl bg-[#FFD7A8]/60 p-5 border border-[#9C4029]/15">
+          <p className="text-base font-semibold text-[#3E2F2A] mb-1">
+            ต้องการคำแนะนำด่วน?
+          </p>
+          <p className="text-base text-[#7A5A50] mb-4">
+            ทักแชตสอบถามวิธีเลือกอาหารหรือขนาดของใช้ได้ทุกวัน
+          </p>
+          <a
+            href="#contact"
+            onClick={() => setMobileMenuOpen(false)}
+            className="inline-flex w-full items-center justify-center gap-2 min-h-[48px] rounded-2xl bg-[#FF9E86] px-5 py-3 text-base font-semibold text-[#3E2F2A]"
+          >
+            <MessageCircle className="h-5 w-5" />
+            <span>ไปที่ช่องทางติดต่อ</span>
+          </a>
+        </div>
+      </Sheet>
+
+      {/* ====================================================================
+          2. HERO SECTION (Endless 3D Corridor ปรับโทนอบอุ่น)
+         ==================================================================== */}
+      <main>
+        <EndlessHero
+          onShopNow={() => {
+            const el = document.getElementById("products");
+            el?.scrollIntoView({ behavior: "smooth" });
+          }}
+        />
+
+        {/* ====================================================================
+            3. เมนูแนะนำ (หมวด แก๊งเหมียว, แก๊งโฮ่ง, ครัวอิ่มพุง, มุมซน, สปาขนฟู)
+           ==================================================================== */}
+        <section
+          id="categories"
+          className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-16 md:py-24"
+        >
+          {/* หัวข้อส่วนจัดชิดซ้ายพร้อมข้อความทักทายและเส้นขีดนำหน้า */}
+          <div className="max-w-2xl text-left mb-10 md:mb-12">
+            <div className="flex items-center gap-3 mb-3">
+              <span className="h-[3px] w-8 rounded-full bg-[#9C4029]" />
+              <span className="text-base font-semibold text-[#9C4029]">
+                เลือกช้อปตามสไตล์เจ้าตัวเล็ก
+              </span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold text-[#3E2F2A] mb-3">
+              เมนูแนะนำสำหรับลูกรัก
+            </h2>
+            <p className="text-base sm:text-lg text-[#7A5A50]">
+              กดเลือกหมวดหมู่ที่สนใจ เพื่อดูสินค้าที่คัดมาให้เหมาะกับน้องหมาและน้องแมวของคุณโดยเฉพาะ
+            </p>
+          </div>
+
+          {/* การ์ดหมวดหมู่ 5 หมวด */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-5">
+            {RECOMMENDED_CATEGORIES.map((cat) => (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => handleSelectRecommendedCategory(cat)}
+                className="group text-left rounded-3xl bg-[#FFD7A8] p-4 border-2 border-transparent hover:border-[#9C4029] shadow-sm transition-all duration-200 flex flex-col justify-between cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#9C4029]"
+              >
+                <div>
+                  <div className="aspect-[4/3] w-full overflow-hidden rounded-2xl bg-[#FFF0C8] mb-4">
+                    <img
+                      src={cat.image}
+                      alt={cat.title}
+                      loading="lazy"
+                      className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
+                    />
+                  </div>
+                  <h3 className="text-xl font-bold text-[#3E2F2A] group-hover:text-[#9C4029] transition-colors mb-1.5">
+                    {cat.title}
+                  </h3>
+                  <p className="text-base text-[#7A5A50] leading-snug mb-4">
+                    {cat.subtitle}
+                  </p>
+                </div>
+
+                <span className="inline-flex items-center gap-1.5 text-base font-semibold text-[#9C4029]">
+                  <span>ดูสินค้าหมวดนี้</span>
+                  <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+                </span>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* ====================================================================
+            4. ส่วนสินค้าและราคา (การ์ด 8 ชิ้น + ตัวกรอง + ส่งซ้ำอัตโนมัติ)
+           ==================================================================== */}
+        <section
+          id="products"
+          className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-16 md:py-24 border-t border-[#9C4029]/15"
+        >
+          {/* หัวข้อส่วนจัดชิดซ้าย */}
+          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+            <div className="max-w-2xl text-left">
+              <div className="flex items-center gap-3 mb-3">
+                <span className="h-[3px] w-8 rounded-full bg-[#9C4029]" />
+                <span className="text-base font-semibold text-[#9C4029]">
+                  คัดสรรคุณภาพ ราคาน่ารัก
+                </span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#3E2F2A] mb-3">
+                สินค้ายอดนิยมและราคา
+              </h2>
+              <p className="text-base sm:text-lg text-[#7A5A50]">
+                เลือกกรองตามประเภทสัตว์เลี้ยง หมวดหมู่ หรือเปิดโหมดส่งซ้ำอัตโนมัติเพื่อรับราคาสมาชิก
+              </p>
+            </div>
+
+            {/* สวิตช์ตัวเลือก "ส่งซ้ำอัตโนมัติ" พร้อมราคาสมาชิก */}
+            <div className="rounded-3xl bg-[#FFD7A8] p-4 sm:p-5 border-2 border-[#9C4029]/20 flex items-center justify-between gap-4 max-w-md w-full">
+              <div className="text-left">
+                <div className="flex items-center gap-2">
+                  <RefreshCw className="h-5 w-5 text-[#9C4029]" />
+                  <span className="text-base sm:text-lg font-bold text-[#3E2F2A]">
+                    ส่งซ้ำอัตโนมัติ
+                  </span>
+                </div>
+                <p className="text-sm sm:text-base text-[#7A5A50]">
+                  ลดเพิ่มทันที 10% (ราคาสมาชิก)
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={isAutoRepeatMode}
+                onClick={() => setIsAutoRepeatMode((prev) => !prev)}
+                className={`relative inline-flex h-9 w-16 shrink-0 items-center rounded-full p-1 transition-colors cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#9C4029] ${
+                  isAutoRepeatMode ? "bg-[#9C4029]" : "bg-[#FFF0C8]"
+                }`}
+              >
+                <span className="sr-only">เปิดใช้งานราคาสมาชิกส่งซ้ำอัตโนมัติ</span>
+                <span
+                  className={`inline-block h-7 w-7 transform rounded-full transition-transform ${
+                    isAutoRepeatMode
+                      ? "translate-x-7 bg-[#FFF0C8]"
+                      : "translate-x-0 bg-[#9C4029]"
+                  }`}
+                />
+              </button>
+            </div>
+          </div>
+
+          {/* แถบตัวกรองและเรียงลำดับ (Filter & Sort Bar) */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
+            <div>
+              <label className="block text-base font-semibold text-[#3E2F2A] mb-2">
+                เพื่อนซี้ของคุณ
+              </label>
+              <Select
+                ariaLabel="เลือกประเภทสัตว์เลี้ยง"
+                value={petFilter}
+                onValueChange={setPetFilter}
+                options={[
+                  { value: "all", label: "ทั้งหมด (หมาและแมว)" },
+                  { value: "cat", label: "สำหรับน้องแมว" },
+                  { value: "dog", label: "สำหรับน้องหมา" },
+                ]}
+              />
+            </div>
+
+            <div>
+              <label className="block text-base font-semibold text-[#3E2F2A] mb-2">
+                ประเภทสินค้า
+              </label>
+              <Select
+                ariaLabel="เลือกประเภทสินค้า"
+                value={categoryFilter}
+                onValueChange={setCategoryFilter}
+                options={[
+                  { value: "all", label: "ทุกประเภทสินค้า" },
+                  { value: "อาหารและชาม", label: "ครัวอิ่มพุง (อาหารและชาม)" },
+                  { value: "ของเล่น", label: "มุมซน (ของเล่น)" },
+                  { value: "อาบน้ำดูแลขน", label: "สปาขนฟู (อาบน้ำดูแลขน)" },
+                  { value: "ที่นอนและบ้าน", label: "ที่นอนและบ้าน" },
+                ]}
+              />
+            </div>
+
+            <div>
+              <label className="block text-base font-semibold text-[#3E2F2A] mb-2">
+                เรียงลำดับตาม
+              </label>
+              <Select
+                ariaLabel="เรียงลำดับสินค้า"
+                value={sortBy}
+                onValueChange={setSortBy}
+                options={[
+                  { value: "popular", label: "ความนิยมสูงสุด" },
+                  { value: "price-asc", label: "ราคา: ต่ำไปสูง" },
+                  { value: "price-desc", label: "ราคา: สูงไปต่ำ" },
+                ]}
+              />
+            </div>
+          </div>
+
+          {/* กริดการ์ดสินค้า: มือถือ 2 คอลัมน์, คอมพิวเตอร์ 4 คอลัมน์ */}
+          {filteredProducts.length === 0 ? (
+            <Card className="p-10 text-center">
+              <p className="text-xl font-semibold text-[#3E2F2A] mb-3">
+                ไม่พบสินค้าในหมวดหมู่ที่เลือก
+              </p>
+              <Button
+                variant="primary"
+                onClick={() => {
+                  setPetFilter("all");
+                  setCategoryFilter("all");
+                }}
+              >
+                แสดงสินค้าทั้งหมด
+              </Button>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
+              {filteredProducts.map((product) => {
+                const finalPrice = getEffectivePrice(
+                  product.price,
+                  isAutoRepeatMode
+                );
+                const strikePrice = isAutoRepeatMode
+                  ? product.price
+                  : product.originalPrice;
+
+                return (
+                  <Card
+                    key={product.id}
+                    className="flex flex-col justify-between p-3.5 sm:p-5 hover:shadow-md"
+                  >
+                    <div>
+                      {/* 1. รูปสินค้า */}
+                      <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-[#FFF0C8] mb-3.5">
+                        <img
+                          src={product.image}
+                          alt={product.name}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                        {product.tag && (
+                          <span className="absolute top-2.5 left-2.5 rounded-xl bg-[#9C4029] px-2.5 py-1 text-xs sm:text-sm font-semibold text-[#FFF0C8]">
+                            {product.tag}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* 2. ชื่อสินค้า */}
+                      <h3 className="text-base sm:text-lg font-bold text-[#3E2F2A] leading-snug mb-2 line-clamp-2 text-left">
+                        {product.name}
+                      </h3>
+
+                      {/* 3. คะแนน */}
+                      <div className="flex items-center gap-1.5 mb-3 text-left">
+                        <Star className="h-4 w-4 sm:h-5 sm:w-5 fill-[#9C4029] text-[#9C4029] shrink-0" />
+                        <span className="text-base font-semibold text-[#3E2F2A]">
+                          {product.rating.toFixed(1)}
+                        </span>
+                        <span className="text-sm sm:text-base text-[#7A5A50]">
+                          ({product.reviewCount})
+                        </span>
+                      </div>
+                    </div>
+
+                    <div>
+                      {/* 4. ราคา (บาท) ตัวใหญ่ ถ้าลดราคาให้ขีดฆ่าราคาเดิม */}
+                      <div className="mb-3.5 text-left">
+                        {isAutoRepeatMode && (
+                          <span className="inline-block text-xs sm:text-sm font-semibold text-[#9C4029] mb-0.5">
+                            ราคาสมาชิกส่งซ้ำ
+                          </span>
+                        )}
+                        <div className="flex flex-wrap items-baseline gap-2">
+                          <span className="text-2xl sm:text-3xl font-bold text-[#9C4029]">
+                            ฿{finalPrice.toLocaleString()}
+                          </span>
+                          {strikePrice && (
+                            <span className="text-base text-[#7A5A50] line-through">
+                              ฿{strikePrice.toLocaleString()}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      {/* 5. ปุ่ม "ใส่ตะกร้า" */}
+                      <Button
+                        variant="primary"
+                        className="w-full"
+                        onClick={() => handleAddToCart(product)}
+                      >
+                        <ShoppingBag className="h-5 w-5 shrink-0" />
+                        <span>ใส่ตะกร้า</span>
+                      </Button>
+                    </div>
+                  </Card>
+                );
+              })}
+            </div>
+          )}
+
+          {/* หมายเหตุข้อมูลตัวอย่าง */}
+          <p className="mt-6 text-base text-[#7A5A50] text-left">
+            * หมายเหตุ: ราคาสินค้า ส่วนลดสมาชิก และคะแนนรีวิวที่แสดงเป็นข้อมูลตัวอย่างเพื่อการสาธิตการใช้งานเว็บไซต์เท่านั้น
+          </p>
+        </section>
+
+        {/* ====================================================================
+            5. คำถามที่พบบ่อย (FAQ Accordion 5 ข้อ)
+           ==================================================================== */}
+        <section
+          id="faq"
+          className="mx-auto max-w-4xl px-4 sm:px-6 lg:px-8 py-16 md:py-24 border-t border-[#9C4029]/15"
+        >
+          <div className="text-left mb-10">
+            <div className="flex items-center gap-3 mb-3">
+              <span className="h-[3px] w-8 rounded-full bg-[#9C4029]" />
+              <span className="text-base font-semibold text-[#9C4029]">
+                คลายทุกข้อสงสัย
+              </span>
+            </div>
+            <h2 className="text-3xl sm:text-4xl font-bold text-[#3E2F2A] mb-3">
+              คำถามที่พบบ่อย
+            </h2>
+            <p className="text-base sm:text-lg text-[#7A5A50]">
+              รวมคำตอบเรื่องการจัดส่ง ค่าบริการ และการดูแลหลังการขาย เพื่อความอุ่นใจของเจ้าของสัตว์เลี้ยงทุกคน
+            </p>
+          </div>
+
+          <Accordion items={faqs} />
+        </section>
+
+        {/* ====================================================================
+            6. ส่วนติดต่อเรา (คอมพิวเตอร์แบ่ง 2 ฝั่ง: ฟอร์มซ้าย ภาพขวา / มือถือเรียงบนลงล่าง)
+           ==================================================================== */}
+        <section
+          id="contact"
+          className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 py-16 md:py-24 border-t border-[#9C4029]/15"
+        >
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-10 lg:gap-12 items-center">
+            {/* ฝั่งซ้าย: ปุ่มแชตทาง LINE และฟอร์มติดต่อ */}
+            <div className="text-left">
+              <div className="flex items-center gap-3 mb-3">
+                <span className="h-[3px] w-8 rounded-full bg-[#9C4029]" />
+                <span className="text-base font-semibold text-[#9C4029]">
+                  พร้อมดูแลและให้คำปรึกษา
+                </span>
+              </div>
+              <h2 className="text-3xl sm:text-4xl font-bold text-[#3E2F2A] mb-3">
+                พูดคุยกับ Happy Paws
+              </h2>
+              <p className="text-base sm:text-lg text-[#7A5A50] mb-6">
+                ไม่แน่ใจว่าควรเลือกสูตรอาหารหรือขนาดเบาะนอนแบบไหน ทักแชตคุยกับเราได้ทันที หรือฝากข้อความไว้ด้านล่าง
+              </p>
+
+              {/* ปุ่มแชตทาง LINE */}
+              <div className="mb-8">
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={() =>
+                    showNotification(
+                      "กำลังเปิดหน้าต่างแชตทาง LINE (@happypaws) — ตัวอย่างการสาธิต"
+                    )
+                  }
+                  className="w-full sm:w-auto"
+                >
+                  <MessageCircle className="h-6 w-6" />
+                  <span>แชตทาง LINE</span>
+                </Button>
+              </div>
+
+              {/* กล่องฟอร์มติดต่อ */}
+              <Card className="p-6 sm:p-8">
+                <h3 className="text-xl font-bold text-[#3E2F2A] mb-5">
+                  ส่งข้อความถึงเรา
+                </h3>
+
+                {contactSubmitted && (
+                  <div
+                    role="alert"
+                    className="mb-6 rounded-2xl bg-[#FFF0C8] border-2 border-[#9C4029] p-4 flex items-start gap-3"
+                  >
+                    <CheckCircle2 className="h-6 w-6 text-[#9C4029] shrink-0 mt-0.5" />
+                    <div>
+                      <p className="text-base font-bold text-[#3E2F2A]">
+                        ได้รับข้อความของคุณเรียบร้อยแล้ว
+                      </p>
+                      <p className="text-base text-[#7A5A50]">
+                        ขอบคุณที่ติดต่อ Happy Paws เจ้าหน้าที่จะตอบกลับทางอีเมลโดยเร็วที่สุดครับ
+                      </p>
+                    </div>
+                  </div>
+                )}
+
+                <form onSubmit={handleContactSubmit} noValidate className="space-y-5">
+                  <div>
+                    <label
+                      htmlFor="contact-name"
+                      className="block text-base font-semibold text-[#3E2F2A] mb-2"
+                    >
+                      ชื่อของคุณ <span className="text-[#9C4029]">*</span>
+                    </label>
+                    <Input
+                      id="contact-name"
+                      type="text"
+                      placeholder="เช่น คุณสมชาย ใจดี"
+                      value={contactName}
+                      onChange={(e) => {
+                        setContactName(e.target.value);
+                        if (contactErrors.name)
+                          setContactErrors({ ...contactErrors, name: undefined });
+                      }}
+                    />
+                    {contactErrors.name && (
+                      <p className="mt-1.5 flex items-center gap-1.5 text-base font-medium text-[#9C4029]">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{contactErrors.name}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="contact-email"
+                      className="block text-base font-semibold text-[#3E2F2A] mb-2"
+                    >
+                      อีเมล <span className="text-[#9C4029]">*</span>
+                    </label>
+                    <Input
+                      id="contact-email"
+                      type="email"
+                      placeholder="name@example.com"
+                      value={contactEmail}
+                      onChange={(e) => {
+                        setContactEmail(e.target.value);
+                        if (contactErrors.email)
+                          setContactErrors({ ...contactErrors, email: undefined });
+                      }}
+                    />
+                    {contactErrors.email && (
+                      <p className="mt-1.5 flex items-center gap-1.5 text-base font-medium text-[#9C4029]">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{contactErrors.email}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="contact-message"
+                      className="block text-base font-semibold text-[#3E2F2A] mb-2"
+                    >
+                      ข้อความ <span className="text-[#9C4029]">*</span>
+                    </label>
+                    <Textarea
+                      id="contact-message"
+                      placeholder="พิมพ์คำถามหรือรายละเอียดที่ต้องการสอบถาม..."
+                      value={contactMessage}
+                      onChange={(e) => {
+                        setContactMessage(e.target.value);
+                        if (contactErrors.message)
+                          setContactErrors({
+                            ...contactErrors,
+                            message: undefined,
+                          });
+                      }}
+                    />
+                    {contactErrors.message && (
+                      <p className="mt-1.5 flex items-center gap-1.5 text-base font-medium text-[#9C4029]">
+                        <AlertCircle className="h-4 w-4 shrink-0" />
+                        <span>{contactErrors.message}</span>
+                      </p>
+                    )}
+                  </div>
+
+                  <Button type="submit" size="lg" className="w-full">
+                    ส่งข้อความ
+                  </Button>
+                </form>
+              </Card>
+            </div>
+
+            {/* ฝั่งขวา: ภาพสัตว์เลี้ยงน่ารักอบอุ่น */}
+            <div className="space-y-5">
+              <div className="overflow-hidden rounded-[2rem] border-4 border-[#FFD7A8] shadow-md bg-[#FFD7A8]">
+                <img
+                  src="https://images.unsplash.com/photo-1450778869180-41d0601e046e?auto=format&fit=crop&w=900&q=80"
+                  alt="สุนัขและแมวนอนพักผ่อนด้วยกันอย่างอบอุ่น"
+                  loading="lazy"
+                  className="w-full h-[360px] sm:h-[460px] object-cover"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="rounded-3xl bg-[#FFD7A8] p-4 flex items-center gap-3">
+                  <ShieldCheck className="h-8 w-8 text-[#9C4029] shrink-0" />
+                  <span className="text-base font-semibold text-[#3E2F2A]">
+                    คัดสรรปลอดภัย 100%
+                  </span>
+                </div>
+                <div className="rounded-3xl bg-[#FFD7A8] p-4 flex items-center gap-3">
+                  <Truck className="h-8 w-8 text-[#9C4029] shrink-0" />
+                  <span className="text-base font-semibold text-[#3E2F2A]">
+                    ส่งไวใส่ใจทุกกล่อง
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* ====================================================================
+          7. FOOTER (จัดกึ่งกลาง)
+         ==================================================================== */}
+      <footer className="bg-[#FFD7A8] border-t border-[#9C4029]/15 py-12 px-4 text-center">
+        <div className="mx-auto max-w-4xl flex flex-col items-center">
+          <div className="flex items-center justify-center gap-2.5 mb-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#9C4029] text-[#FFF0C8]">
+              <PawPrint className="h-5 w-5" />
+            </span>
+            <span className="text-2xl font-bold text-[#3E2F2A]">
+              Happy Paws
+            </span>
+          </div>
+          <p className="text-base sm:text-lg font-medium text-[#9C4029] mb-2">
+            ของดีเพื่อตัวน้อยของคุณ
+          </p>
+          <p className="text-base text-[#7A5A50] mb-6 max-w-md">
+            ร้านของใช้สัตว์เลี้ยงออนไลน์ที่เข้าใจทั้งเจ้าของมือใหม่ ผู้สูงอายุ และเจ้าตัวเล็กในบ้าน
+          </p>
+          <div className="flex flex-wrap justify-center gap-6 mb-6 text-base font-medium text-[#3E2F2A]">
+            {navLinks.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                className="hover:text-[#9C4029] transition-colors"
+              >
+                {link.label}
+              </a>
+            ))}
+          </div>
+          <p className="text-base text-[#7A5A50]">
+            © {new Date().getFullYear()} Happy Paws. สงวนลิขสิทธิ์ (หน้าเว็บสาธิต)
+          </p>
+        </div>
+      </footer>
+
+      {/* ====================================================================
+          ลิ้นชักตะกร้าสินค้า (Cart Drawer)
+         ==================================================================== */}
+      <Sheet
+        open={cartOpen}
+        onClose={() => setCartOpen(false)}
+        title={`ตะกร้าสินค้า (${totalCartItems})`}
+      >
+        {cart.length === 0 ? (
+          <div className="flex flex-col items-center justify-center py-12 text-center">
+            <div className="mb-4 flex h-20 w-20 items-center justify-center rounded-full bg-[#FFD7A8] text-[#9C4029]">
+              <ShoppingBag className="h-10 w-10" />
+            </div>
+            <p className="text-xl font-bold text-[#3E2F2A] mb-2">
+              ยังไม่มีสินค้าในตะกร้า
+            </p>
+            <p className="text-base text-[#7A5A50] mb-6">
+              เลือกชมของใช้และอาหารอร่อยๆ ให้น้องหมาและน้องแมวได้เลยครับ
+            </p>
+            <Button
+              onClick={() => {
+                setCartOpen(false);
+                document
+                  .getElementById("products")
+                  ?.scrollIntoView({ behavior: "smooth" });
+              }}
+            >
+              ไปเลือกซื้อสินค้า
+            </Button>
+          </div>
+        ) : (
+          <div className="flex flex-col h-full justify-between">
+            <div className="space-y-4">
+              {checkoutSuccess && (
+                <div className="rounded-2xl bg-[#FFD7A8] border-2 border-[#9C4029] p-4 flex items-start gap-3">
+                  <Sparkles className="h-6 w-6 text-[#9C4029] shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-base font-bold text-[#3E2F2A]">
+                      สั่งซื้อตัวอย่างสำเร็จ!
+                    </p>
+                    <p className="text-base text-[#7A5A50]">
+                      ขอบคุณที่ทดลองสั่งซื้อกับ Happy Paws ครับ
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {cart.map((item, idx) => {
+                const unitPrice = getEffectivePrice(
+                  item.product.price,
+                  item.isAutoRepeat
+                );
+                return (
+                  <div
+                    key={`${item.product.id}-${item.isAutoRepeat}`}
+                    className="flex gap-3.5 rounded-3xl bg-[#FFD7A8] p-3.5 border border-[#9C4029]/15"
+                  >
+                    <img
+                      src={item.product.image}
+                      alt={item.product.name}
+                      className="h-20 w-20 rounded-2xl object-cover shrink-0 bg-[#FFF0C8]"
+                    />
+                    <div className="flex-1 text-left">
+                      <h4 className="text-base font-bold text-[#3E2F2A] line-clamp-2 leading-snug">
+                        {item.product.name}
+                      </h4>
+                      {item.isAutoRepeat && (
+                        <span className="inline-block mt-1 rounded-lg bg-[#9C4029] px-2 py-0.5 text-xs font-semibold text-[#FFF0C8]">
+                          ส่งซ้ำอัตโนมัติ (-10%)
+                        </span>
+                      )}
+                      <p className="text-lg font-bold text-[#9C4029] mt-1">
+                        ฿{(unitPrice * item.quantity).toLocaleString()}
+                      </p>
+
+                      <div className="mt-2 flex items-center justify-between">
+                        <div className="inline-flex items-center rounded-xl bg-[#FFF0C8] border border-[#9C4029]/20">
+                          <button
+                            type="button"
+                            onClick={() => updateCartQty(idx, -1)}
+                            aria-label="ลดจำนวน"
+                            className="flex h-11 w-11 items-center justify-center text-[#3E2F2A] hover:text-[#9C4029] cursor-pointer"
+                          >
+                            <Minus className="h-4 w-4" />
+                          </button>
+                          <span className="px-3 text-base font-bold text-[#3E2F2A]">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateCartQty(idx, 1)}
+                            aria-label="เพิ่มจำนวน"
+                            className="flex h-11 w-11 items-center justify-center text-[#3E2F2A] hover:text-[#9C4029] cursor-pointer"
+                          >
+                            <Plus className="h-4 w-4" />
+                          </button>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => removeCartItem(idx)}
+                          aria-label="ลบรายการนี้"
+                          className="flex h-11 w-11 items-center justify-center rounded-xl text-[#9C4029] hover:bg-[#FFF0C8] cursor-pointer"
+                        >
+                          <Trash2 className="h-5 w-5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="mt-8 border-t border-[#9C4029]/20 pt-5">
+              <div className="flex items-center justify-between mb-4">
+                <span className="text-lg font-semibold text-[#3E2F2A]">
+                  ยอดรวมทั้งหมด
+                </span>
+                <span className="text-2xl font-bold text-[#9C4029]">
+                  ฿{totalCartPrice.toLocaleString()}
+                </span>
+              </div>
+              <Button
+                size="lg"
+                className="w-full"
+                onClick={() => {
+                  setCheckoutSuccess(true);
+                  setCart([]);
+                  showNotification("ดำเนินการสั่งซื้อตัวอย่างเรียบร้อยแล้ว!");
+                }}
+              >
+                ยืนยันคำสั่งซื้อ (สาธิต)
+              </Button>
+            </div>
+          </div>
+        )}
+      </Sheet>
+    </div>
+  );
+}
